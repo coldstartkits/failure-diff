@@ -34,6 +34,10 @@ Exit codes: `0` nothing new is failing, `1` there are new failures, `2` a report
 
 Run `./demo.sh` to see it on two reports written by hand; no pytest needed for that.
 
+## A test that disappeared is not a fixed test
+
+If a test was failing in the baseline and is missing from the current run, it was renamed, moved, or deleted, and the last of those is the quietest way to make a suite green. The tool lists those tests under "Gone since the baseline", says how many of them were failing, and the summary line says it too, so a vanishing failure never reads as an all-clear.
+
 ## Why compare reports and not terminal output
 
 pytest's text output has no stable test identity: names wrap, parameter ids contain spaces, and the summary line is truncated. JUnit XML gives every testcase a `classname` and `name`, which together are the same id on every run, so "this failed now and passed before" is a lookup rather than a guess.
@@ -44,7 +48,7 @@ That is also why the two runs have to be produced the same way. A baseline taken
 
 - **It cannot tell a regression from a flaky test.** A test that fails one run in ten is reported as new on the run where it happens to fail, because that is what the reports say. If you need certainty, compare against a run of the same commit rather than the previous commit.
 - **It does not decide whether a failure matters.** It compares two reports and sorts the difference. Whether the baseline is a fair one, and whether a red test is your problem, is your judgement.
-- **A renamed or re-parameterised test looks new**, and its old name looks fixed. That is honest about the data and occasionally noisy about the truth.
+- **A renamed or re-parameterised test looks new**, and its old name shows up as gone. That is honest about the data and occasionally noisy about the truth.
 - **It reads JUnit XML only**, from `pytest --junitxml` or anything else that writes the same format. It does not read `pytest -q` text, and it does not read the traceback beyond the one-line message.
 - **It ignores timing, warnings, xfail reasons and the order tests ran in.** If you want to know which test got slower, that is a different report and a different tool.
 
@@ -62,7 +66,7 @@ This is the whole tool, not a sample of one. There is nothing to buy, no account
 python3 -m unittest discover -s tests
 ```
 
-22 tests. They build JUnit reports in a temp directory and cover the cases that matter: a failure that passed before, a test that was not in the baseline at all, a fixed test, a failure that became a skip, a rerun writing the same test twice, nested `<testsuites>`, `<error>` versus `<failure>`, and every exit code. One test runs pytest for real and reads the report it writes; it skips itself when pytest is not installed.
+25 tests. They build JUnit reports in a temp directory and cover the cases that matter: a failure that passed before, a test that was not in the baseline at all, a fixed test, a failure that became a skip, a rerun writing the same test twice, nested `<testsuites>`, `<error>` versus `<failure>`, and every exit code. One test runs pytest for real and reads the report it writes; it skips itself when pytest is not installed.
 
 Requires Python 3.8 or newer. No dependencies, no build step.
 

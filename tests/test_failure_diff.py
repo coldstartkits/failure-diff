@@ -90,6 +90,31 @@ class NewFailures(ReportCase):
         self.assertIn("Still failing", out)
         self.assertIn("Nothing new is failing", out)
 
+    def test_a_failing_test_that_disappeared_is_reported(self):
+        before = self.write("before.xml", junit(("tests.test_b", "test_deleted", "failed", "boom"),
+                                                ("tests.test_a", "test_one", "passed", "")))
+        after = self.write("after.xml", junit(("tests.test_a", "test_one", "passed", "")))
+        result = failure_diff.diff(failure_diff.read_report(before), failure_diff.read_report(after))
+        self.assertEqual(result["counts"]["gone"], 1)
+        self.assertEqual(result["counts"]["gone_failing"], 1)
+        self.assertEqual(result["gone"][0]["test"], "tests.test_b::test_deleted")
+        self.assertEqual(result["gone"][0]["was"], "failed")
+
+    def test_a_vanished_failure_is_not_a_new_failure(self):
+        before = self.write("before.xml", junit(("tests.test_b", "test_deleted", "failed", "boom")))
+        after = self.write("after.xml", junit(("tests.test_a", "test_one", "passed", "")))
+        code, out, _ = self.run_tool(before, after)
+        self.assertEqual(code, 0)
+        self.assertIn("is not in this run", out)
+        self.assertIn("looks exactly like a fix", out)
+
+    def test_a_passing_test_that_disappeared_is_quiet(self):
+        before = self.write("before.xml", junit(("tests.test_a", "test_old", "passed", "")))
+        after = self.write("after.xml", junit(("tests.test_a", "test_new", "passed", "")))
+        result = failure_diff.diff(failure_diff.read_report(before), failure_diff.read_report(after))
+        self.assertEqual(result["counts"]["gone"], 1)
+        self.assertEqual(result["counts"]["gone_failing"], 0)
+
     def test_fixed_test_is_listed(self):
         before = self.write("before.xml", junit(("tests.test_a", "test_one", "failed", "boom")))
         after = self.write("after.xml", junit(("tests.test_a", "test_one", "passed", "")))
@@ -183,7 +208,7 @@ class Output(ReportCase):
         self.assertEqual(code, 1)
         payload = json.loads(out)
         for key in ("baseline", "current", "new_failures", "no_longer_failing",
-                    "still_failing", "counts"):
+                    "still_failing", "gone", "counts"):
             self.assertIn(key, payload)
         self.assertEqual(payload["counts"]["before_failing"], 1)
         self.assertEqual(payload["counts"]["after_failing"], 2)

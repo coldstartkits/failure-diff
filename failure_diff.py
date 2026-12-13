@@ -72,7 +72,7 @@ def read_report(path):
 def diff(before, after):
     """Sort the two result sets into new failures, fixed, still failing, still passing."""
     result = {"new_failures": [], "no_longer_failing": [], "still_failing": [],
-              "new_tests": [], "counts": {}}
+              "gone": [], "new_tests": [], "counts": {}}
     for name, now in after.items():
         was = before.get(name)
         if now["status"] == "failed":
@@ -88,9 +88,16 @@ def diff(before, after):
         elif was is not None and was["status"] == "failed":
             result["no_longer_failing"].append({"test": name, "now": now["status"]})
 
+    # A test that was in the baseline and is missing now was renamed, moved or
+    # deleted. If it was failing, that is the quietest way to make a suite green.
+    for name, was in before.items():
+        if name not in after:
+            result["gone"].append({"test": name, "was": was["status"]})
+
     result["new_failures"].sort(key=lambda row: row["test"])
     result["still_failing"].sort(key=lambda row: row["test"])
     result["no_longer_failing"].sort(key=lambda row: row["test"])
+    result["gone"].sort(key=lambda row: (row["was"] != "failed", row["test"]))
     result["counts"] = {
         "before_failing": sum(1 for row in before.values() if row["status"] == "failed"),
         "after_failing": sum(1 for row in after.values() if row["status"] == "failed"),
@@ -99,6 +106,8 @@ def diff(before, after):
         "new_failures": len(result["new_failures"]),
         "still_failing": len(result["still_failing"]),
         "no_longer_failing": len(result["no_longer_failing"]),
+        "gone": len(result["gone"]),
+        "gone_failing": sum(1 for row in result["gone"] if row["was"] == "failed"),
     }
     return result
 
@@ -106,9 +115,10 @@ def diff(before, after):
 def render(result, before_path, after_path, limit=20):
     counts = result["counts"]
     out = ["failure-diff: %s -> %s" % (before_path, after_path), ""]
-    out.append("%d failing before, %d now (%d tests before, %d now)."
+    out.append("%d failing before, %d now (%d %s before, %d now)."
                % (counts["before_failing"], counts["after_failing"],
-                  counts["before_tests"], counts["after_tests"]))
+                  counts["before_tests"], "test" if counts["before_tests"] == 1 else "tests",
+                  counts["after_tests"]))
 
     if result["new_failures"]:
         out.append("")
@@ -122,7 +132,14 @@ def render(result, before_path, after_path, limit=20):
             out.append("  ... and %d more; raise --limit to see them" % (counts["new_failures"] - limit))
     else:
         out.append("")
-        out.append("Nothing new is failing. Every failure in this run was already in the baseline.")
+        if counts["gone_failing"]:
+            out.append("Nothing new is failing, but %d %s that %s failing in the baseline %s not in "
+                       "this run." % (counts["gone_failing"],
+                                      "test" if counts["gone_failing"] == 1 else "tests",
+                                      "was" if counts["gone_failing"] == 1 else "were",
+                                      "is" if counts["gone_failing"] == 1 else "are"))
+        else:
+            out.append("Nothing new is failing. Every failure in this run was already in the baseline.")
 
     if result["no_longer_failing"]:
         out.append("")
@@ -130,6 +147,18 @@ def render(result, before_path, after_path, limit=20):
         for row in result["no_longer_failing"][:limit]:
             suffix = "" if row["now"] == "passed" else " (now %s)" % row["now"]
             out.append("  %s%s" % (row["test"], suffix))
+
+    if result["gone"]:
+        out.append("")
+        out.append("Gone since the baseline: %d" % counts["gone"])
+        if counts["gone_failing"]:
+            out.append("  %d of them %s failing; a deleted failing test looks exactly like a fix"
+                       % (counts["gone_failing"],
+                          "was" if counts["gone_failing"] == 1 else "were"))
+        for row in result["gone"][:limit]:
+            out.append("  %s  (was %s)" % (row["test"], row["was"]))
+        if counts["gone"] > limit:
+            out.append("  ... and %d more" % (counts["gone"] - limit))
 
     if result["still_failing"]:
         out.append("")
