@@ -1,5 +1,7 @@
 # failure-diff
 
+![tests](https://github.com/coldstartkits/failure-diff/actions/workflows/tests.yml/badge.svg)
+
 Twelve tests are failing and you changed one file. Which of them are yours?
 
 For anyone staring at a red suite after a change and needing the two failures they caused, not the ten that were already broken. pytest tells you what failed. It does not tell you what failed last time, so you end up scrolling CI history and guessing.
