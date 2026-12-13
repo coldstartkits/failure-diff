@@ -34,3 +34,13 @@ Added:
 - CI now installs pytest. Both real-report tests skip themselves when it is absent, which meant the only tests that touch real pytest output never ran on the machine everyone looks at.
 
 - 26 tests, up from 25.
+
+## v1.0.2 - 2026-12-13
+
+No change to the tool. The new test in v1.0.1 could compare a run with itself.
+
+The first version of the before-and-after test wrote two versions of the suite that were exactly the same size, and ran pytest on each within the same second. Python caches bytecode by size and modification time to the second, so on Python 3.8 CI the second run reused the first run's cache: the reports were identical, the tool correctly found no new failures, and the test failed on a tool that was right. It was caught because CI runs 3.8 and 3.12 and the two disagreed.
+
+The second version is now a different length and the pytest runs have bytecode writing switched off, so the two runs cannot share a cache. The counts are asserted before the exit code, because if the second run does not happen the counts say so and the exit code does not.
+
+This is the second time in a day that a test which looked like proof was not: the first was the real-pytest tests skipping themselves on CI, and both were found by asking whether the test runs where it is watched, and whether it can pass while measuring nothing.

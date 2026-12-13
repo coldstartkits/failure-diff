@@ -277,8 +277,14 @@ class RealBeforeAndAfter(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
-    def write_suite(self, edited_ok, other_ok):
+    def write_suite(self, phase, edited_ok, other_ok):
+        # The phase line makes the second version a different length. Without
+        # it the two files are the same size, and bytecode written during the
+        # first run can be reused by the second when both land in the same
+        # second, which makes this test compare a run with itself and prove
+        # nothing. Bytecode writing is switched off in run_pytest too.
         with open(os.path.join(self.tmp, "test_sample.py"), "w", encoding="utf-8") as handle:
+            handle.write("# %s\n" % phase)
             handle.write(textwrap.dedent("""
                 def test_stable():
                     assert 1 + 1 == 2
@@ -302,26 +308,30 @@ class RealBeforeAndAfter(unittest.TestCase):
 
     def run_pytest(self, name):
         report = os.path.join(self.tmp, name)
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
         subprocess.run([sys.executable, "-m", "pytest", "-q", "--junitxml=" + report],
-                       cwd=self.tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                       cwd=self.tmp, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         return report
 
     def test_two_new_failures_are_named_and_the_old_one_is_not(self):
-        self.write_suite("2 + 2 == 4", "len([1]) == 1")
+        self.write_suite("before", "2 + 2 == 4", "len([1]) == 1")
         before = self.run_pytest("before.xml")
-        self.write_suite("2 + 2 == 5", "len([1]) == 2")
+        self.write_suite("after", "2 + 2 == 5", "len([1]) == 2")
         after = self.run_pytest("after.xml")
 
         out = io.StringIO()
         with redirect_stdout(out):
             code = failure_diff.main(["failure_diff.py", before, after, "--json"])
-        self.assertEqual(code, 1)
         payload = json.loads(out.getvalue())
+
+        # The counts come first. If the second run did not really happen they
+        # say so; the exit code alone would only say "something is off".
+        self.assertEqual(payload["counts"]["before_failing"], 1)
+        self.assertEqual(payload["counts"]["after_failing"], 3)
+        self.assertEqual(code, 1)
 
         named = sorted(entry["test"].split("::")[-1] for entry in payload["new_failures"])
         self.assertEqual(named, ["test_edited", "test_other"])
-        self.assertEqual(payload["counts"]["before_failing"], 1)
-        self.assertEqual(payload["counts"]["after_failing"], 3)
         still = sorted(entry["test"].split("::")[-1] for entry in payload["still_failing"])
         self.assertEqual(still, ["test_old_problem"])
         self.assertEqual(payload["gone"], [])
