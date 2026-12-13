@@ -22,3 +22,15 @@ Changed:
 Unchanged:
 
 - The new-failure comparison, the buckets for still failing and fixed, and the exit codes.
+
+## v1.0.1 - 2026-12-13
+
+No change to the tool. The claim on the first line now has a test that runs it.
+
+Added:
+
+- A test that runs pytest twice on the same file, once with two tests broken and one already broken in both, then checks the tool names exactly the two new failures, keeps the third under "still failing", and reports nothing as gone. The suite had one real-pytest test and it only read a report; nothing proved that the comparison, which is the whole tool, is right on reports pytest actually wrote. Checked that it has teeth by making the tool count a still-failing test as new: four tests fail, this one among them.
+
+- CI now installs pytest. Both real-report tests skip themselves when it is absent, which meant the only tests that touch real pytest output never ran on the machine everyone looks at.
+
+- 26 tests, up from 25.

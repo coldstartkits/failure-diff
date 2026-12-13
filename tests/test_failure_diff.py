@@ -260,5 +260,72 @@ class RealPytest(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
+class RealBeforeAndAfter(unittest.TestCase):
+    """The claim in the first line, run end to end with pytest.
+
+    Two real runs of the same file, the second with two tests broken and one
+    already broken in both. The tool has to name those two as yours and the
+    third as not, which is the whole promise; a hand-written XML pair can only
+    prove the comparison, not that it reads what pytest actually writes.
+    """
+
+    def setUp(self):
+        try:
+            import pytest  # noqa: F401
+        except ImportError:
+            self.skipTest("pytest is not installed")
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def write_suite(self, edited_ok, other_ok):
+        with open(os.path.join(self.tmp, "test_sample.py"), "w", encoding="utf-8") as handle:
+            handle.write(textwrap.dedent("""
+                def test_stable():
+                    assert 1 + 1 == 2
+
+
+                def test_old_problem():
+                    assert "2024-01-31" == "2024-02-01"
+
+
+                def test_edited():
+                    assert %s
+
+
+                def test_other():
+                    assert %s
+
+
+                def test_untouched():
+                    assert sorted([2, 1]) == [1, 2]
+            """).lstrip() % (edited_ok, other_ok))
+
+    def run_pytest(self, name):
+        report = os.path.join(self.tmp, name)
+        subprocess.run([sys.executable, "-m", "pytest", "-q", "--junitxml=" + report],
+                       cwd=self.tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        return report
+
+    def test_two_new_failures_are_named_and_the_old_one_is_not(self):
+        self.write_suite("2 + 2 == 4", "len([1]) == 1")
+        before = self.run_pytest("before.xml")
+        self.write_suite("2 + 2 == 5", "len([1]) == 2")
+        after = self.run_pytest("after.xml")
+
+        out = io.StringIO()
+        with redirect_stdout(out):
+            code = failure_diff.main(["failure_diff.py", before, after, "--json"])
+        self.assertEqual(code, 1)
+        payload = json.loads(out.getvalue())
+
+        named = sorted(entry["test"].split("::")[-1] for entry in payload["new_failures"])
+        self.assertEqual(named, ["test_edited", "test_other"])
+        self.assertEqual(payload["counts"]["before_failing"], 1)
+        self.assertEqual(payload["counts"]["after_failing"], 3)
+        still = sorted(entry["test"].split("::")[-1] for entry in payload["still_failing"])
+        self.assertEqual(still, ["test_old_problem"])
+        self.assertEqual(payload["gone"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

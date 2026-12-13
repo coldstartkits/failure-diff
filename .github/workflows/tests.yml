@@ -19,5 +19,10 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - name: show the interpreter
         run: python --version
+      - name: install the test-only dependency
+        # pytest is not needed by the tool, but the two tests that read a real
+        # pytest report skip themselves without it, and a skipped proof is not
+        # a proof.
+        run: python -m pip install pytest
       - name: run the tests
         run: python -m unittest discover -s tests -v
