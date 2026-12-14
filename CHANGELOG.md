@@ -64,3 +64,11 @@ Added:
 - Two tests: the repository holds exactly one Python file, and every import in it is in the standard library. A third-party import would only have shown up when someone ran the tool on a machine without that package. The import check skips itself on Python before 3.10, where `sys.stdlib_module_names` does not exist, and CI runs 3.12 as well.
 
 - 29 tests, up from 27.
+
+## v1.0.5 - 2026-12-14
+
+The example output says what it is.
+
+Changed:
+
+- The block on the first screen read as a real run of a file you could reproduce, and nothing checked it. It is now labelled as an illustration of the report's shape, next to a sentence saying the tests build real pytest reports and check the work itself. A number that reads like a measurement and is not one is the fault this estate has been fixing all week.

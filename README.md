@@ -13,6 +13,8 @@ pytest --junitxml=after.xml
 python3 failure_diff.py before.xml after.xml
 ```
 
+That output is an illustration of the shape of the report, not a run of two files you can reproduce. The tests run pytest for real and check the comparison itself.
+
 ```
 failure-diff: before.xml -> after.xml
 
