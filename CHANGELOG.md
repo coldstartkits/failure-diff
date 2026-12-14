@@ -44,3 +44,13 @@ The first version of the before-and-after test wrote two versions of the suite t
 The second version is now a different length and the pytest runs have bytecode writing switched off, so the two runs cannot share a cache. The counts are asserted before the exit code, because if the second run does not happen the counts say so and the exit code does not.
 
 This is the second time in a day that a test which looked like proof was not: the first was the real-pytest tests skipping themselves on CI, and both were found by asking whether the test runs where it is watched, and whether it can pass while measuring nothing.
+
+## v1.0.3 - 2026-12-14
+
+The number of tests on the tests line is now checked.
+
+Added:
+
+- A test that reads the count out of README.md and compares it with the number of tests the suite actually runs. Writing the number down and never checking it is how a page ends up claiming a count the suite has left behind; adding a test now fails until the README says the new number. Teeth checked by adding a throwaway test and watching it fail.
+
+- 27 tests, up from 26.
