@@ -66,7 +66,7 @@ This is the whole tool, not a sample of one. There is nothing to buy, no account
 python3 -m unittest discover -s tests
 ```
 
-27 tests. Most of them build JUnit reports in a temp directory and cover the cases that matter: a failure that passed before, a test that was not in the baseline at all, a fixed test, a failure that became a skip, a rerun writing the same test twice, nested `<testsuites>`, `<error>` versus `<failure>`, and every exit code. Two run pytest for real. One reads the report it writes; the other runs the same file twice, once with two tests broken and one already broken in both, and checks the tool names the two as yours and the third as not, which is the claim on the first line of this page. Both skip themselves when pytest is not installed, so CI installs it and they always run there.
+29 tests. Most of them build JUnit reports in a temp directory and cover the cases that matter: a failure that passed before, a test that was not in the baseline at all, a fixed test, a failure that became a skip, a rerun writing the same test twice, nested `<testsuites>`, `<error>` versus `<failure>`, and every exit code. Two run pytest for real. One reads the report it writes; the other runs the same file twice, once with two tests broken and one already broken in both, and checks the tool names the two as yours and the third as not, which is the claim on the first line of this page. Both skip themselves when pytest is not installed, so CI installs it and they always run there.
 
 Requires Python 3.8 or newer. No dependencies, no build step.
 
